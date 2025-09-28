@@ -1,0 +1,3 @@
+#!/bin/bash
+# docker-entrypoint.sh
+# ...existing code...

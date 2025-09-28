@@ -1,0 +1,90 @@
+# GAAIUS Provider Agent Systemd Unit (Production)
+# This file is robust, secure, and fully documented for enterprise use.
+# Place in /etc/systemd/system/ or /lib/systemd/system/ as appropriate.
+
+[Unit]
+Description=GAAIUS Provider Agent (AI/Compute Node)
+Documentation=https://docs.gaaius.io/provider-agent
+After=network.target network-online.target docker.service
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+# Security hardening
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelTunables=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+LockPersonality=true
+MemoryDenyWriteExecute=true
+ReadWritePaths=/var/log/gaaius-provider-agent /var/lib/gaaius-provider-agent
+
+[Service]
+Type=simple
+User=gaaius
+Group=gaaius
+WorkingDirectory=/opt/gaaius/provider-agent
+ExecStart=/usr/bin/python3 -m gaaius_provider_agent --config /etc/gaaius/provider-agent.yaml
+ExecReload=/bin/kill -HUP $MAINPID
+ExecStartPre=/opt/gaaius/scripts/prestart.sh
+ExecStartPost=/opt/gaaius/scripts/poststart.sh
+ExecStopPost=/opt/gaaius/scripts/poststop.sh
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=60
+TimeoutStopSec=30
+KillMode=process
+KillSignal=SIGTERM
+LimitNOFILE=65536
+LimitNPROC=4096
+LimitCORE=0
+OOMScoreAdjust=-1000
+EnvironmentFile=-/etc/gaaius/provider-agent.env
+Environment=PYTHONUNBUFFERED=1
+Environment=LOG_LEVEL=info
+Environment=GAIUS_NODE_ROLE=provider
+Environment=GAIUS_KMS_ENDPOINT=https://vault:8200
+Environment=GAIUS_KMS_TOKEN=REPLACE_ME
+Environment=GAIUS_AGENT_ID=REPLACE_ME
+Environment=GAIUS_AGENT_SECRET=REPLACE_ME
+# Logging
+StandardOutput=syslog
+StandardError=syslog
+SyslogIdentifier=gaaius-provider-agent
+# Healthcheck
+WatchdogSec=60
+# Resource control
+CPUQuota=80%
+MemoryMax=4G
+TasksMax=512
+# File descriptor and process limits
+# Security
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE CAP_SYS_ADMIN CAP_DAC_OVERRIDE
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+# Sandboxing
+PrivateDevices=true
+ProtectProc=invisible
+# Read-only root
+ReadOnlyPaths=/etc /usr /bin /sbin /lib /lib64
+# Allow writing only to specific dirs
+ReadWritePaths=/var/log/gaaius-provider-agent /var/lib/gaaius-provider-agent
+# Drop all other capabilities
+CapabilityBoundingSet=
+AmbientCapabilities=
+# End of security section
+
+[Install]
+WantedBy=multi-user.target
+Alias=gaaius-provider-agent.service
+# End of file

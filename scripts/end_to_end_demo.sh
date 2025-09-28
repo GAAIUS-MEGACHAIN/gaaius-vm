@@ -1,0 +1,3 @@
+#!/bin/bash
+# End-to-end demo script for GAAIUS-VM
+# ...existing code...

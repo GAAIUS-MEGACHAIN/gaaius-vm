@@ -1,0 +1,16 @@
+[Unit]
+Description=GAAIUS GPU Provider Agent
+After=network.target
+
+[Service]
+Type=simple
+User=gpuagent
+Group=gpuagent
+WorkingDirectory=/opt/gaaius/gpuagent
+ExecStart=/opt/gaaius/gpuagent/gpu_node.py
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

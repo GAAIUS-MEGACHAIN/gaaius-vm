@@ -1,0 +1,79 @@
+
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# --- Base Helm Chart ---
+resources:
+  - ../../helm/gaaius-vm-chart
+
+# --- Production Patches ---
+patchesStrategicMerge:
+  - prod-resources.yaml
+  - prod-security.yaml
+  - prod-network.yaml
+  - prod-observability.yaml
+  - prod-pdb.yaml
+  - prod-rbac.yaml
+  - prod-sidecars.yaml
+  - prod-volumes.yaml
+  - prod-env.yaml
+  - prod-backup.yaml
+
+# --- ConfigMap and Secret Generators ---
+configMapGenerator:
+  - name: gaaius-vm-config
+    files:
+      - ../../helm/gaaius-vm-chart/config/app-config.yaml
+    literals:
+      - LOG_LEVEL=info
+      - ENVIRONMENT=production
+      - FEATURE_QUANTUM=true
+      - FEATURE_MARKETPLACE=true
+  - name: gaaius-vm-grafana-dashboard
+    files:
+      - ../../helm/gaaius-vm-chart/config/grafana-dashboard.json
+
+secretGenerator:
+  - name: gaaius-vm-secrets
+    literals:
+      - VAULT_TOKEN=REPLACE_ME
+      - POSTGRES_PASSWORD=REPLACE_ME
+      - REDIS_PASSWORD=REPLACE_ME
+      - KMS_TOKEN=REPLACE_ME
+    type: Opaque
+  - name: gaaius-vm-backup-creds
+    files:
+      - ../../helm/gaaius-vm-chart/secrets/aws-backup-creds.json
+    type: Opaque
+
+# --- Namespace ---
+namespace: gaaius-vm-prod
+
+# --- Common Labels ---
+commonLabels:
+  app.kubernetes.io/name: gaaius-vm
+  app.kubernetes.io/instance: gaaius-vm-prod
+  app.kubernetes.io/managed-by: kustomize
+  environment: production
+
+# --- Images (for kustomize edit/set image) ---
+images:
+  - name: gaaius/vm-executor
+    newTag: "1.0.0"
+  - name: gaaius/python-services
+    newTag: "1.0.0"
+
+# --- Replicas ---
+replicas:
+  - name: gaaius-vm-executor
+    count: 3
+  - name: gaaius-python-services
+    count: 3
+
+# --- Annotations ---
+commonAnnotations:
+  gaaius.io/owner: "SRE"
+  gaaius.io/description: "Production overlay for GAAIUS-VM supercloud."
+  gaaius.io/last-updated: "2025-09-21"
+
+# --- End of kustomization.yaml ---

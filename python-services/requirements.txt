@@ -1,0 +1,17 @@
+# requirements.txt
+web3
+ipfshttpclient
+fastapi
+uvicorn
+pydantic
+sqlalchemy
+psycopg2-binary
+redis
+pytest
+requests
+cryptography
+numpy
+scipy
+scikit-learn
+transformers
+huggingface_hub

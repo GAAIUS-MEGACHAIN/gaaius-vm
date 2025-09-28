@@ -1,0 +1,61 @@
+# GAAIUS Provider Agent Systemd Template (Multi-Instance)
+# This template allows running multiple provider agent instances (e.g., for different GPUs or roles).
+# Usage: systemctl start gaaius-provider-agent@<instance>.service
+
+[Unit]
+Description=GAAIUS Provider Agent Instance %i
+Documentation=https://docs.gaaius.io/provider-agent
+After=network.target network-online.target docker.service
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=gaaius
+Group=gaaius
+WorkingDirectory=/opt/gaaius/provider-agent-%i
+ExecStart=/usr/bin/python3 -m gaaius_provider_agent --config /etc/gaaius/provider-agent-%i.yaml
+ExecReload=/bin/kill -HUP $MAINPID
+ExecStartPre=/opt/gaaius/scripts/prestart-%i.sh
+ExecStartPost=/opt/gaaius/scripts/poststart-%i.sh
+ExecStopPost=/opt/gaaius/scripts/poststop-%i.sh
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=60
+TimeoutStopSec=30
+KillMode=process
+KillSignal=SIGTERM
+LimitNOFILE=65536
+LimitNPROC=4096
+LimitCORE=0
+OOMScoreAdjust=-1000
+EnvironmentFile=-/etc/gaaius/provider-agent-%i.env
+Environment=PYTHONUNBUFFERED=1
+Environment=LOG_LEVEL=info
+Environment=GAIUS_NODE_ROLE=provider
+Environment=GAIUS_KMS_ENDPOINT=https://vault:8200
+Environment=GAIUS_KMS_TOKEN=REPLACE_ME
+Environment=GAIUS_AGENT_ID=REPLACE_ME
+Environment=GAIUS_AGENT_SECRET=REPLACE_ME
+StandardOutput=syslog
+StandardError=syslog
+SyslogIdentifier=gaaius-provider-agent-%i
+WatchdogSec=60
+CPUQuota=80%
+MemoryMax=4G
+TasksMax=512
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE CAP_SYS_ADMIN CAP_DAC_OVERRIDE
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+PrivateDevices=true
+ProtectProc=invisible
+ReadOnlyPaths=/etc /usr /bin /sbin /lib /lib64
+ReadWritePaths=/var/log/gaaius-provider-agent-%i /var/lib/gaaius-provider-agent-%i
+# Drop all other capabilities
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target
+Alias=gaaius-provider-agent@.service
+# End of file

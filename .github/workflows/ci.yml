@@ -1,0 +1,57 @@
+# .github/workflows/ci.yml
+name: CI
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Set up Rust
+        uses: actions-rs/toolchain@v1
+        with:
+          toolchain: stable
+          override: true
+      - name: Build runtime
+        run: |
+          cd gaaius-vm/runtime
+          cargo build --release
+      - name: Run Rust tests
+        run: |
+          cd gaaius-vm/runtime
+          cargo test
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+      - name: Install Python dependencies
+        run: |
+          cd gaaius-vm/python-services
+          pip install -r requirements.txt
+      - name: Run Python tests
+        run: |
+          cd gaaius-vm/python-services
+          pytest
+      - name: Build Docker images
+        run: |
+          docker build -t gaaius/vm-executor:latest gaaius-vm/docker/vm-executor
+          docker build -t gaaius/python-services:latest gaaius-vm/docker/python-services
+      - name: Run static analysis
+        run: |
+          cd gaaius-vm/runtime
+          cargo clippy --all-targets --all-features -- -D warnings
+          cargo audit || true
+          cd ../python-services
+          bandit -r . || true
+      - name: Run contract tests
+        run: |
+          cd gaaius-vm/contracts
+          npm install
+          npx hardhat test
+      - name: Sign container images
+        run: |
+          cosign sign --key env://COSIGN_PRIVATE_KEY gaaius/vm-executor:latest
+          cosign sign --key env://COSIGN_PRIVATE_KEY gaaius/python-services:latest
